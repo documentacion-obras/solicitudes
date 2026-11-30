@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solicitud de Documentación – Ingreso a Obra</title>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js"></script>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--ink:#1d2433;--muted:#6b7385;--line:#e2e5ea;--pri:#1f4e79;--pri-2:#2d6aa3;
+    --ok:#1e7f4f;--okb:#d9f0e1;--warn:#b26a00;--warnb:#fde9c8;--err:#b3261e;--errb:#f8d7d5;--radius:10px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header{background:var(--pri);color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header h1{margin:0;font-size:18px;font-weight:600}
+  header small{opacity:.8}
+  .user{display:flex;align-items:center;gap:12px;font-size:13px}
+  .user .rol{background:rgba(255,255,255,.18);padding:2px 8px;border-radius:10px;font-size:11px}
+  .user button{background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+  nav{display:flex;gap:4px;background:var(--card);border-bottom:1px solid var(--line);padding:0 20px;flex-wrap:wrap}
+  nav button{border:0;background:none;padding:14px 18px;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;font-weight:500}
+  nav button.active{color:var(--pri);border-bottom-color:var(--pri)}
+  nav .badge{background:var(--err);color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:4px}
+  main{max-width:1280px;margin:0 auto;padding:24px 20px 60px}
+  .tab{display:none}.tab.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:18px}
+  .card h2{margin:0 0 4px;font-size:15px}
+  .hint{margin:0 0 14px;color:var(--muted);font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.03em}
+  input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff;color:var(--ink)}
+  input[readonly]{background:#f2f4f7;color:var(--muted)}
+  input:focus,select:focus,textarea:focus{outline:2px solid #bcd3ea;border-color:var(--pri-2)}
+  input.invalid{border-color:var(--err);background:#fff6f5}
+  input[type=checkbox]{width:auto}
+  textarea{resize:vertical;min-height:70px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+  .btn:hover{background:#f0f2f5}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}.btn.pri:hover{background:var(--pri-2)}
+  .btn.lg{padding:11px 22px;font-size:15px}
+  .btn.danger{color:var(--err)}.btn.danger-fill{background:var(--err);border-color:var(--err);color:#fff}
+  .btn.sm{padding:4px 9px;font-size:12px}
+  .btn:disabled{opacity:.5;cursor:default}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.03em;background:#fafbfc;white-space:nowrap}
+  .people td input{padding:7px 8px}
+  .people td:first-child{width:28px;color:var(--muted);text-align:center}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .chip{background:#e8f0f8;color:var(--pri);border-radius:14px;padding:4px 11px;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+  .chip.fixed{background:#eef0f3;color:var(--ink)}
+  .chip button{border:0;background:none;color:var(--pri);cursor:pointer;font-size:15px;line-height:1;padding:0 2px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row input{flex:1;min-width:200px}
+  .docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px 18px}
+  .doc{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+  .doc input{margin-top:3px}
+  .doc small{display:block;color:var(--muted);font-size:12px}
+  .tag{font-size:10.5px;font-weight:600;border-radius:8px;padding:1px 6px;background:#e8f0f8;color:var(--pri);margin-left:4px;white-space:nowrap}
+  .actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .al{font-size:12px;font-weight:600;padding:3px 9px;border-radius:12px;white-space:nowrap;display:inline-block}
+  .al.verde{background:var(--okb);color:var(--ok)}.al.naranjo{background:var(--warnb);color:var(--warn)}
+  .al.rojo,.al.vencido{background:var(--errb);color:var(--err)}.al.cerrado{background:#eef0f3;color:var(--muted)}.al.vacio{color:var(--muted);font-weight:400}
+  select.estado{padding:4px 6px;font-size:12px;width:auto}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .toolbar input,.toolbar select{width:auto;min-width:160px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .kpi b{display:block;font-size:24px;font-weight:600}.kpi span{font-size:12px;color:var(--muted)}
+  .table-wrap{overflow-x:auto}
+  .empty{text-align:center;color:var(--muted);padding:30px}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(140px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:8px;transition:transform .25s,opacity .25s;opacity:0;z-index:60;max-width:90vw}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1}.toast.ok{background:var(--ok)}.toast.err{background:var(--err)}
+  .modal-bg{position:fixed;inset:0;background:rgba(20,25,35,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:12px;max-width:700px;width:100%;max-height:85vh;overflow:auto;padding:22px}
+  .modal h3{margin:0 0 10px}
+  .warnbox{border:1px solid #e7b4b0;background:#fdf0ef;border-radius:8px;padding:12px 14px;color:#5c1410;margin:10px 0}
+  .muted{color:var(--muted)}
+  .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .login{max-width:440px;width:100%;text-align:center;padding:34px}
+  .login h1{font-size:20px;margin:0 0 6px;color:var(--pri)}
+  .mslogo{display:inline-grid;grid-template-columns:9px 9px;gap:2px;vertical-align:middle}
+  .mslogo i{width:9px;height:9px;display:block}
+  .msg{margin-top:14px;font-size:13px;color:var(--err)}
+  .doctable td{padding:5px 6px}.doctable input[type=number]{width:70px}
+  .spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:s 1s linear infinite;margin:0 auto 14px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- ========== Pantalla de configuración inicial (solo si faltan constantes) ========== -->
+<div class="center hidden" id="vSetup"><div class="card login" style="text-align:left">
+  <h1>Configuración inicial</h1>
+  <p class="hint">Faltan los datos de conexión. Lo ideal es escribirlos en el archivo (constante <code>APP</code> al inicio del script); mientras tanto puede probarlos aquí (quedan guardados solo en este navegador).</p>
+  <label class="f">Id. de aplicación (cliente) – Microsoft Entra</label><input id="sClient" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+  <label class="f" style="margin-top:10px">Id. de directorio (inquilino) – Microsoft Entra</label><input id="sTenant" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+  <label class="f" style="margin-top:10px">URL de Apps Script (/exec)</label><input id="sGas" placeholder="https://script.google.com/macros/s/.../exec">
+  <p class="hint" style="margin-top:10px">URI de redirección a registrar en Entra (tipo SPA): <b id="sRedirect"></b></p>
+  <button class="btn pri" id="sSave" style="width:100%;justify-content:center">Guardar y continuar</button>
+</div></div>
+
+<!-- ========== Login ========== -->
+<div class="center hidden" id="vLogin"><div class="card login">
+  <h1>Solicitud de Documentación</h1>
+  <p class="hint">Ingreso de personal a obra</p>
+  <button class="btn pri lg" id="btnLogin" style="width:100%;justify-content:center;margin-top:10px">
+    <span class="mslogo"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>
+    Iniciar sesión con Microsoft</button>
+  <div class="msg" id="loginMsg"></div>
+  <button class="btn sm hidden" id="btnLogout2" style="margin-top:12px">Usar otra cuenta</button>
+</div></div>
+
+<!-- ========== Cargando ========== -->
+<div class="center" id="vLoading"><div style="text-align:center"><div class="spin"></div><span class="muted" id="loadingTxt">Cargando…</span></div></div>
+
+<!-- ========== Aplicativo ========== -->
+<div id="vApp" class="hidden">
+<header>
+  <div><h1>Solicitud de Documentación · Ingreso a Obra</h1><small>Solicitudes de documentos para nuevos trabajadores</small></div>
+  <div class="user"><span><b id="uNombre"></b><br><span id="uCorreo" style="opacity:.85"></span></span><span class="rol" id="uRol"></span><button id="btnLogout">Cerrar sesión</button></div>
+</header>
+<nav>
+  <button class="active" data-tab="nueva">Nueva solicitud</button>
+  <button data-tab="registro">Registro <span class="badge hidden" id="badgeRiesgo">0</span></button>
+  <button data-tab="config" id="navConfig" class="hidden">Configuración</button>
+</nav>
+<main>
+
+<!-- ================= NUEVA SOLICITUD ================= -->
+<section class="tab active" id="tab-nueva">
+  <div class="card">
+    <h2>Datos de la solicitud</h2>
+    <p class="hint">Información general que aplica a todas las personas de esta solicitud.</p>
+    <div class="grid">
+      <div><label class="f">Obra / Proyecto *</label><input id="fObra" list="listaObras" placeholder="Ej: Hospital Cordillera"><datalist id="listaObras"></datalist></div>
+      <div><label class="f">Solicitado por</label><input id="fSolicitante" readonly></div>
+      <div><label class="f">Cargo / Especialidad</label><input id="fCargo" placeholder="Ej: Instalador, Jornal..."></div>
+      <div><label class="f">Fecha límite entrega docs.</label><input id="fLimite" type="date"></div>
+    </div>
+    <div style="margin-top:14px"><label class="f">Observaciones</label><textarea id="fObs" placeholder="Indicaciones adicionales (opcional)"></textarea></div>
+  </div>
+
+  <div class="card">
+    <h2>Documentos a solicitar</h2>
+    <p class="hint">Entre paréntesis, los días hábiles que demora la gestión de cada documento.</p>
+    <div class="docs" id="docsList"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn sm" id="btnDocsAll">Marcar todos</button>
+      <button class="btn sm" id="btnDocsNone">Desmarcar todos</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="actions" style="margin-bottom:10px">
+      <div><h2>Personas</h2><p class="hint" style="margin:0">Se genera un registro por persona. La columna "Plazo" avisa si alcanza a gestionarse antes del ingreso.</p></div>
+      <button class="btn" id="btnAddPerson">＋ Agregar persona</button>
+    </div>
+    <div class="table-wrap">
+      <table class="people">
+        <thead><tr><th>#</th><th>Nombre completo *</th><th>RUT *</th><th>Fecha ingreso obra *</th><th>Teléfono</th><th>Correo</th><th>Plazo</th><th></th></tr></thead>
+        <tbody id="peopleBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Notificar a</h2>
+    <p class="hint">Los destinatarios fijos los define el administrador. Puede agregar otros solo para esta solicitud. Usted recibirá un correo de respaldo.</p>
+    <div class="chips" id="chipsForm"></div>
+    <div class="row">
+      <input id="inpMailForm" type="email" placeholder="agregar@correo.cl">
+      <button class="btn" id="btnAddMailForm">Agregar</button>
+    </div>
+    <label class="doc" style="margin-top:14px">
+      <input type="checkbox" id="fEnviarPost" checked>
+      <span>Enviar correo a cada postulante con el enlace para subir sus documentos
+      <small id="postInfo"></small></span>
+    </label>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="btnLimpiar">Limpiar formulario</button>
+    <button class="btn pri lg" id="btnEnviar">Enviar solicitud</button>
+  </div>
+</section>
+
+<!-- ================= REGISTRO ================= -->
+<section class="tab" id="tab-registro">
+  <div class="kpis">
+    <div class="kpi"><b id="kTot">0</b><span>Personas</span></div>
+    <div class="kpi"><b id="kPend" style="color:var(--warn)">0</b><span>Pendientes / parciales</span></div>
+    <div class="kpi"><b id="kRiesgo" style="color:var(--err)">0</b><span>En riesgo (🔴 / ⛔)</span></div>
+    <div class="kpi"><b id="kJusto" style="color:var(--warn)">0</b><span>Por vencer (🟠)</span></div>
+    <div class="kpi"><b id="kComp" style="color:var(--ok)">0</b><span>Completos</span></div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <input id="qBuscar" placeholder="Buscar nombre, RUT, obra, N°...">
+      <select id="qEstado"><option value="">Todos los estados</option><option>Pendiente</option><option>Parcial</option><option>Completo</option><option>Desiste</option></select>
+      <select id="qAlerta"><option value="">Todas las alertas</option><option value="riesgo">🔴 / ⛔ En riesgo</option><option value="naranjo">🟠 Por vencer</option><option value="verde">🟢 En plazo</option></select>
+      <select id="qObra"><option value="">Todas las obras</option></select>
+      <label class="doc" style="align-items:center"><input type="checkbox" id="qMias"> Solo mis solicitudes</label>
+      <span style="flex:1"></span>
+      <button class="btn" id="btnRefrescar">⟳ Actualizar</button>
+      <button class="btn" id="btnCSV">⬇ Exportar a Excel</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Alerta hoy</th><th>N° Solicitud</th><th>Fecha sol.</th><th>Obra</th><th>Nombre</th><th>RUT</th><th>Ingreso obra</th><th>Teléfono</th><th>Correo</th><th>Solicitante</th><th>Estado</th></tr></thead>
+        <tbody id="regBody"></tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin:12px 0 0">La alerta se recalcula cada día: compara los días hábiles que quedan hasta el ingreso con el plazo más largo de los documentos solicitados. Margen de aviso 🟠: <b id="lblMargen"></b> días.</p>
+  </div>
+</section>
+
+<!-- ================= CONFIGURACIÓN (solo administrador) ================= -->
+<section class="tab" id="tab-config">
+  <div class="card">
+    <h2>Usuarios habilitados</h2>
+    <p class="hint">Solo estos correos Microsoft pueden ingresar y solicitar documentación. Los "Administrador" además pueden editar esta configuración.</p>
+    <div class="table-wrap"><table class="doctable">
+      <thead><tr><th>Correo Microsoft</th><th>Nombre</th><th>Rol</th><th>Activo</th><th></th></tr></thead>
+      <tbody id="usrBody"></tbody>
+    </table></div>
+    <div class="actions" style="margin-top:12px">
+      <button class="btn" id="btnAddUsr">＋ Agregar usuario</button>
+      <button class="btn pri" id="btnSaveUsr">Guardar usuarios</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Documentos y días hábiles de gestión</h2>
+    <p class="hint">"Postulante" = lo entrega el propio postulante (va en su correo con enlace de carga). Los demás se tramitan internamente.</p>
+    <div class="table-wrap"><table class="doctable">
+      <thead><tr><th>Documento</th><th>Días hábiles</th><th>Postulante</th><th>Marcado por defecto</th><th>Enlace de carga propio (opcional)</th><th></th></tr></thead>
+      <tbody id="docBody"></tbody>
+    </table></div>
+    <button class="btn" id="btnAddDoc" style="margin-top:10px">＋ Agregar documento</button>
+  </div>
+
+  <div class="card">
+    <h2>Carga de documentos del postulante (OneDrive)</h2>
+    <p class="hint">Enlace de "Solicitar archivos" de la carpeta OneDrive donde los postulantes suben sus documentos. Se usa para todos los documentos de postulante que no tengan enlace propio.</p>
+    <input id="cEnlace" placeholder="https://empresa-my.sharepoint.com/:f:/g/personal/...">
+  </div>
+
+  <div class="card">
+    <h2>Correos y alertas</h2>
+    <div class="grid">
+      <div><label class="f">"Responder a" para postulantes y respaldos</label><input id="cReply" type="email" placeholder="rrhh@empresa.cl"></div>
+      <div><label class="f">Margen de aviso 🟠 (días hábiles)</label><input id="cMargen" type="number" min="0" max="30"></div>
+    </div>
+    <label class="f" style="margin-top:14px">Destinatarios fijos de cada solicitud</label>
+    <div class="chips" id="chipsCfg"></div>
+    <div class="row"><input id="inpMailCfg" type="email" placeholder="rrhh@empresa.cl"><button class="btn" id="btnAddMailCfg">Agregar</button></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>Obras / Proyectos</h2><p class="hint">Una por línea.</p><textarea id="cObras" rows="7"></textarea></div>
+    <div class="card"><h2>Feriados (días hábiles)</h2><p class="hint">Uno por línea (dd-mm-aaaa). Sábados y domingos ya se excluyen.</p><textarea id="cFeriados" rows="7"></textarea></div>
+  </div>
+
+  <div class="actions"><span class="muted" id="cfgSaved"></span><button class="btn pri lg" id="btnSaveCfg">Guardar configuración</button></div>
+</section>
+</main>
+</div>
+
+<div class="modal-bg" id="modal"><div class="modal">
+  <h3 id="modalTitle"></h3><div id="modalBody"></div>
+  <div style="text-align:right;margin-top:16px;display:flex;gap:8px;justify-content:flex-end" id="modalBtns"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   EDITAR UNA VEZ: datos de conexión (ver guía de instalación)
+   ===================================================================== */
+const APP = {
+  clientId: '',   // Microsoft Entra > Registros de aplicaciones > Id. de aplicación (cliente)
+  tenantId: '',   // Microsoft Entra > Id. de directorio (inquilino)
+  gasUrl:   ''    // URL de la aplicación web de Apps Script (termina en /exec)
+};
+/* ===================================================================== */
+
+const SCOPES = ['User.Read'];
+const ESTADOS = ['Pendiente', 'Parcial', 'Completo', 'Desiste'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+const fmtDate = iso => { if (!iso) return ''; const [y,m,d] = String(iso).slice(0,10).split('-'); return d ? `${d}-${m}-${y}` : iso; };
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const hoyIso = () => isoLocal(new Date());
+const ls = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
+function toast(msg, type='') { const t=$('#toast'); t.textContent=msg; t.className='toast show '+type; clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast',4500); }
+function vista(v) { ['vSetup','vLogin','vLoading','vApp'].forEach(x => $('#'+x).classList.toggle('hidden', x!==v)); }
+function cargando(t) { $('#loadingTxt').textContent = t || 'Cargando…'; vista('vLoading'); }
+
+let conf, pca, cuenta, usuario, cfg, registros = [], extras = [], usuariosAdm = [];
+
+/* ============ RUT / teléfono ============ */
+const rutClean = r => String(r).replace(/[^0-9kK]/g,'').toUpperCase();
+function rutFormat(r){const c=rutClean(r);if(c.length<2)return c;return c.slice(0,-1).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+'-'+c.slice(-1)}
+function rutValid(r){const c=rutClean(r);if(c.length<8)return false;const b=c.slice(0,-1),dv=c.slice(-1);if(!/^\d+$/.test(b))return false;let s=0,m=2;for(let i=b.length-1;i>=0;i--){s+=+b[i]*m;m=m===7?2:m+1}const r11=11-(s%11);return (r11===11?'0':r11===10?'K':String(r11))===dv}
+function phoneFormat(v){let d=v.replace(/\D/g,'');if(d.startsWith('56'))d=d.slice(2);if(d.length===9)return `+56 ${d[0]} ${d.slice(1,5)} ${d.slice(5)}`;if(d.length===8)return `+56 9 ${d.slice(0,4)} ${d.slice(4)}`;return v.trim()}
+
+/* ============ Días hábiles y alertas (misma lógica que el servidor) ============ */
+function diasHabiles(desdeIso, hastaIso) {
+  const fer = new Set(cfg.feriados || []);
+  const [y1,m1,d1] = desdeIso.split('-').map(Number), [y2,m2,d2] = hastaIso.split('-').map(Number);
+  const d = new Date(y1,m1-1,d1+1), h = new Date(y2,m2-1,d2);
+  let n = 0;
+  while (d < h) { const w = d.getDay(); if (w && w !== 6 && !fer.has(isoLocal(d))) n++; d.setDate(d.getDate()+1); }
+  return n;
+}
+function evaluar(ingresoIso, docs, desde = hoyIso()) {
+  if (!ingresoIso) return null;
+  const disp = diasHabiles(desde, ingresoIso);
+  const plazoMax = docs.reduce((m,d) => Math.max(m, d.dias), 0);
+  const fuera = docs.filter(d => d.dias > disp);
+  if (ingresoIso <= desde) return {nivel:'vencido', disp, plazoMax, fuera, texto:'⛔ Fecha ya pasó'};
+  if (fuera.length) return {nivel:'rojo', disp, plazoMax, fuera, texto:`🔴 No alcanza (${disp} de ${plazoMax} días)`};
+  if (disp <= plazoMax + cfg.margen) return {nivel:'naranjo', disp, plazoMax, fuera, texto:`🟠 Justo (${disp} días háb.)`};
+  return {nivel:'verde', disp, plazoMax, fuera, texto:`🟢 En plazo (${disp} días háb.)`};
+}
+function alertaRegistro(r) {
+  if (r.estado === 'Completo' || r.estado === 'Desiste') return {nivel:'cerrado', texto:'✔ '+r.estado};
+  if (!r.ingreso) return {nivel:'vacio', texto:'—'};
+  const hoy = hoyIso();
+  if (r.ingreso <= hoy) return {nivel:'vencido', texto:'⛔ Vencido'};
+  const d = diasHabiles(hoy, r.ingreso);
+  if (d < r.plazoMax) return {nivel:'rojo', texto:`🔴 No alcanza (${d} de ${r.plazoMax} días)`};
+  if (d <= r.plazoMax + cfg.margen) return {nivel:'naranjo', texto:`🟠 Por vencer (${d} días)`};
+  return {nivel:'verde', texto:`🟢 En plazo (${d} días)`};
+}
+
+/* ============ Microsoft login ============ */
+function leerConf() {
+  const loc = ls.get('solDocs.setup', {});
+  return { clientId: APP.clientId || loc.clientId || '', tenantId: APP.tenantId || loc.tenantId || '', gasUrl: APP.gasUrl || loc.gasUrl || '' };
+}
+const redirectUri = () => location.origin + location.pathname;
+
+async function arrancar() {
+  conf = leerConf();
+  if (!conf.clientId || !conf.tenantId || !conf.gasUrl) return mostrarSetup();
+  if (location.protocol === 'file:') { vista('vLogin'); $('#btnLogin').disabled = true;
+    $('#loginMsg').innerHTML = 'El login de Microsoft no funciona abriendo el archivo con doble clic.<br>Debe abrirse desde su dirección web (https). Ver guía, paso 3.'; return; }
+  if (typeof msal === 'undefined') { vista('vLogin'); $('#loginMsg').textContent = 'No se pudo cargar la librería de Microsoft. Revise la conexión a internet.'; return; }
+  pca = new msal.PublicClientApplication({
+    auth: { clientId: conf.clientId, authority: `https://login.microsoftonline.com/${conf.tenantId}`, redirectUri: redirectUri(), postLogoutRedirectUri: redirectUri() },
+    cache: { cacheLocation: 'localStorage' }
+  });
+  await pca.initialize();
+  try { const r = await pca.handleRedirectPromise(); if (r && r.account) pca.setActiveAccount(r.account); }
+  catch (e) { vista('vLogin'); $('#loginMsg').textContent = 'Error de inicio de sesión: ' + e.message; return; }
+  cuenta = pca.getActiveAccount() || pca.getAllAccounts()[0];
+  if (!cuenta) return vista('vLogin');
+  pca.setActiveAccount(cuenta);
+  iniciarSesion();
+}
+async function getToken() {
+  try { return (await pca.acquireTokenSilent({ scopes: SCOPES, account: cuenta })).accessToken; }
+  catch (e) {
+    if (e instanceof msal.InteractionRequiredAuthError) { await pca.acquireTokenRedirect({ scopes: SCOPES, account: cuenta }); return new Promise(() => {}); }
+    throw e;
+  }
+}
+async function api(accion, datos = {}) {
+  const token = await getToken();
+  let r;
+  try { r = await fetch(conf.gasUrl, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({ accion, token }, datos)) }); }
+  catch (e) { throw new Error('No se pudo conectar con el servidor (Apps Script). Revise su conexión.'); }
+  let j; try { j = await r.json(); } catch (e) { throw new Error('Respuesta inválida del servidor. Revise la URL de Apps Script.'); }
+  if (!j.ok) throw new Error(j.error || 'Error del servidor');
+  return j;
+}
+async function iniciarSesion() {
+  cargando('Verificando usuario…');
+  try {
+    const j = await api('sesion');
+    usuario = j.usuario; cfg = j.config;
+    initApp(); vista('vApp');
+  } catch (e) {
+    vista('vLogin');
+    if (e.message.startsWith('NO_HABILITADO')) {
+      const correo = e.message.split(':')[1] || '';
+      $('#loginMsg').innerHTML = `El correo <b>${esc(correo)}</b> no está habilitado para solicitar documentación.<br>Pida acceso al administrador del aplicativo.`;
+    } else $('#loginMsg').textContent = e.message;
+    $('#btnLogout2').classList.remove('hidden');
+  }
+}
+$('#btnLogin').onclick = () => pca.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
+const salir = () => pca.logoutRedirect({ account: cuenta });
+$('#btnLogout').onclick = salir; $('#btnLogout2').onclick = salir;
+
+function mostrarSetup() {
+  const c = leerConf();
+  $('#sClient').value = c.clientId; $('#sTenant').value = c.tenantId; $('#sGas').value = c.gasUrl;
+  $('#sRedirect').textContent = redirectUri();
+  vista('vSetup');
+}
+$('#sSave').onclick = () => {
+  ls.set('solDocs.setup', { clientId: $('#sClient').value.trim(), tenantId: $('#sTenant').value.trim(), gasUrl: $('#sGas').value.trim() });
+  arrancar();
+};
+
+/* ============ App ============ */
+function initApp() {
+  $('#uNombre').textContent = usuario.nombre; $('#uCorreo').textContent = usuario.correo; $('#uRol').textContent = usuario.rol;
+  $('#fSolicitante').value = `${usuario.nombre} <${usuario.correo}>`;
+  const admin = usuario.rol === 'Administrador';
+  $('#navConfig').classList.toggle('hidden', !admin);
+  $('#qMias').checked = !admin;
+  aplicarCfg();
+  $('#peopleBody').innerHTML = ''; addPerson();
+  cargarRegistros(true);
+}
+function aplicarCfg() {
+  $('#listaObras').innerHTML = (cfg.obras||[]).map(o => `<option value="${esc(o)}">`).join('');
+  $('#lblMargen').textContent = cfg.margen;
+  renderDocs(); rFormChips(); actualizarAlertasForm();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'registro') cargarRegistros();
+  if (b.dataset.tab === 'config') abrirConfig();
+});
+
+/* ---- Documentos del formulario ---- */
+function renderDocs() {
+  $('#docsList').innerHTML = (cfg.docs||[]).map((d,i) => `<label class="doc"><input type="checkbox" class="docChk" data-i="${i}" ${d.defecto?'checked':''}>
+    <span>${esc(d.nombre)}${d.postulante?'<span class="tag">postulante</span>':''}<small>${d.dias} día${d.dias===1?'':'s'} hábil${d.dias===1?'':'es'}</small></span></label>`).join('')
+    || '<span class="muted">No hay documentos configurados.</span>';
+  document.querySelectorAll('.docChk').forEach(c => c.onchange = actualizarAlertasForm);
+}
+const docsSel = () => [...document.querySelectorAll('.docChk:checked')].map(c => cfg.docs[+c.dataset.i]);
+$('#btnDocsAll').onclick = () => { document.querySelectorAll('.docChk').forEach(c => c.checked = true); actualizarAlertasForm(); };
+$('#btnDocsNone').onclick = () => { document.querySelectorAll('.docChk').forEach(c => c.checked = false); actualizarAlertasForm(); };
+
+/* ---- Personas ---- */
+function addPerson() {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td></td>
+    <td><input class="pNombre" placeholder="Nombre y apellidos" style="min-width:180px"></td>
+    <td><input class="pRut" placeholder="12.345.678-9" style="min-width:115px"></td>
+    <td><input class="pFecha" type="date"></td>
+    <td><input class="pFono" placeholder="+56 9 1234 5678" style="min-width:125px"></td>
+    <td><input class="pMail" type="email" placeholder="correo@ejemplo.cl" style="min-width:170px"></td>
+    <td class="pAlerta"><span class="al vacio">—</span></td>
+    <td><button class="btn sm danger" title="Quitar">✕</button></td>`;
+  const g = c => tr.querySelector(c);
+  g('.pRut').addEventListener('blur', () => { const r = g('.pRut'); if (r.value) { r.value = rutFormat(r.value); r.classList.toggle('invalid', !rutValid(r.value)); } });
+  g('.pRut').addEventListener('input', () => g('.pRut').classList.remove('invalid'));
+  g('.pFono').addEventListener('blur', () => { if (g('.pFono').value) g('.pFono').value = phoneFormat(g('.pFono').value); });
+  g('.pMail').addEventListener('blur', () => g('.pMail').classList.toggle('invalid', !!g('.pMail').value && !emailOk(g('.pMail').value.trim())));
+  g('.pFecha').addEventListener('change', () => alertaFila(tr));
+  g('button').onclick = () => { if ($('#peopleBody').children.length > 1) { tr.remove(); renumber(); } else toast('Debe haber al menos una persona'); };
+  $('#peopleBody').appendChild(tr); renumber();
+}
+function renumber() { [...$('#peopleBody').children].forEach((tr,i) => tr.firstElementChild.textContent = i+1); }
+function alertaFila(tr) {
+  const ev = evaluar(tr.querySelector('.pFecha').value, docsSel());
+  const td = tr.querySelector('.pAlerta');
+  if (!ev) { td.innerHTML = '<span class="al vacio">—</span>'; return; }
+  td.innerHTML = `<span class="al ${ev.nivel}" title="${esc(ev.fuera.length ? 'Fuera de plazo: ' + ev.fuera.map(d=>d.nombre).join(', ') : '')}">${esc(ev.texto)}</span>`;
+}
+function actualizarAlertasForm() {
+  [...$('#peopleBody').children].forEach(alertaFila);
+  const post = docsSel().filter(d => d.postulante);
+  $('#postInfo').textContent = post.length
+    ? `Se le pedirá: ${post.map(d => d.nombre).join(', ')}.` + (cfg.enlaceCargaGeneral || post.every(d => d.enlace) ? '' : ' ⚠ Falta configurar el enlace de OneDrive (avise al administrador).')
+    : 'Ningún documento seleccionado lo entrega el postulante; no se le enviará correo.';
+}
+$('#btnAddPerson').onclick = () => { addPerson(); $('#peopleBody').lastElementChild.querySelector('.pNombre').focus(); };
+
+/* ---- Destinatarios ---- */
+function rFormChips() {
+  $('#chipsForm').innerHTML = (cfg.destinatarios||[]).map(m => `<span class="chip fixed" title="Definido por el administrador">🔒 ${esc(m)}</span>`).join('')
+    + extras.map((m,i) => `<span class="chip">${esc(m)}<button data-i="${i}">×</button></span>`).join('')
+    + (!(cfg.destinatarios||[]).length && !extras.length ? '<span class="muted">Sin destinatarios. Agregue uno o pida al administrador que configure los fijos.</span>' : '');
+  $('#chipsForm').querySelectorAll('button').forEach(b => b.onclick = () => { extras.splice(+b.dataset.i, 1); rFormChips(); });
+}
+function parseMails(inp) {
+  const v = inp.value.split(/[;,\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+  const bad = v.filter(x => !emailOk(x)); if (bad.length) { toast('Correo no válido: ' + bad.join(', '), 'err'); return null; }
+  inp.value = ''; return v;
+}
+$('#btnAddMailForm').onclick = () => { const v = parseMails($('#inpMailForm')); if (v) { v.forEach(x => { if (!extras.includes(x) && !cfg.destinatarios.includes(x)) extras.push(x); }); rFormChips(); } };
+$('#inpMailForm').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#btnAddMailForm').click(); } };
+
+/* ---- Modal ---- */
+function modal(titulo, html, botones = [{t:'Cerrar', v:null}]) {
+  return new Promise(res => {
+    $('#modalTitle').textContent = titulo; $('#modalBody').innerHTML = html;
+    $('#modalBtns').innerHTML = '';
+    botones.forEach(b => { const x = document.createElement('button'); x.className = 'btn ' + (b.c || ''); x.textContent = b.t; x.onclick = () => { $('#modal').classList.remove('show'); res(b.v); }; $('#modalBtns').appendChild(x); });
+    $('#modal').classList.add('show');
+  });
+}
+
+/* ---- Enviar ---- */
+function recolectar() {
+  const errs = [];
+  const docs = docsSel();
+  const sol = { obra: $('#fObra').value.trim(), cargo: $('#fCargo').value.trim(), limite: $('#fLimite').value, obs: $('#fObs').value.trim(),
+    documentos: docs.map(d => d.nombre), extras: [...extras], enviarPostulante: $('#fEnviarPost').checked, personas: [] };
+  $('#fObra').classList.toggle('invalid', !sol.obra);
+  if (!sol.obra) errs.push('Indique la obra / proyecto.');
+  const ruts = new Set();
+  [...$('#peopleBody').children].forEach((tr, i) => {
+    const g = c => tr.querySelector(c);
+    const p = { nombre: g('.pNombre').value.trim(), rut: rutFormat(g('.pRut').value), fecha: g('.pFecha').value,
+      fono: g('.pFono').value.trim() ? phoneFormat(g('.pFono').value) : '', correo: g('.pMail').value.trim().toLowerCase() };
+    if (!p.nombre && !p.rut && !p.fecha && !p.fono && !p.correo) return;
+    const n = i + 1;
+    g('.pNombre').classList.toggle('invalid', !p.nombre); g('.pRut').classList.toggle('invalid', !rutValid(p.rut));
+    g('.pFecha').classList.toggle('invalid', !p.fecha); g('.pMail').classList.toggle('invalid', !!p.correo && !emailOk(p.correo));
+    if (!p.nombre) errs.push(`Persona ${n}: falta el nombre.`);
+    if (!rutValid(p.rut)) errs.push(`Persona ${n}: RUT no válido.`);
+    else if (ruts.has(rutClean(p.rut))) errs.push(`Persona ${n}: RUT repetido.`);
+    ruts.add(rutClean(p.rut));
+    if (!p.fecha) errs.push(`Persona ${n}: falta la fecha de ingreso a obra.`);
+    if (p.correo && !emailOk(p.correo)) errs.push(`Persona ${n}: correo no válido.`);
+    if (sol.enviarPostulante && !p.correo && docs.some(d => d.postulante)) errs.push(`Persona ${n}: falta el correo para enviarle el enlace de carga (o desmarque el envío a postulantes).`);
+    sol.personas.push(p);
+  });
+  if (!sol.personas.length) errs.push('Ingrese al menos una persona.');
+  if (!docs.length) errs.push('Seleccione al menos un documento.');
+  if (!(cfg.destinatarios||[]).length && !extras.length) errs.push('No hay destinatarios para el aviso.');
+  return { sol, docs, errs };
+}
+$('#btnEnviar').onclick = async () => {
+  const { sol, docs, errs } = recolectar();
+  if (errs.length) return modal('Revise el formulario', '<ul>' + errs.map(e => `<li>${esc(e)}</li>`).join('') + '</ul>');
+  const malos = sol.personas.map(p => ({ p, ev: evaluar(p.fecha, docs) })).filter(x => x.ev.nivel === 'rojo' || x.ev.nivel === 'vencido');
+  if (malos.length) {
+    const ok = await modal('⚠ Documentos fuera de plazo', `<div class="warnbox">
+      <p style="margin-top:0">Con los días hábiles de gestión, <b>no se alcanzará a completar la documentación antes de la fecha de ingreso</b> de:</p>
+      <ul>${malos.map(({p,ev}) => `<li><b>${esc(p.nombre)}</b> – ingreso ${fmtDate(p.fecha)} (${ev.disp} días hábiles disponibles): ${
+        ev.nivel === 'vencido' ? 'la fecha ya pasó' : ev.fuera.map(d => `${esc(d.nombre)} (${d.dias})`).join(', ')}</li>`).join('')}</ul>
+      <p style="margin-bottom:0">Si envía igual, el correo de respaldo dejará constancia de que el ingreso podría retrasarse y que <b>no es responsabilidad de Recursos Humanos</b>.</p></div>`,
+      [{t:'Volver y corregir', v:false}, {t:'Enviar de todas formas', v:true, c:'danger-fill'}]);
+    if (!ok) return;
+  }
+  const btn = $('#btnEnviar'); btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const r = await api('enviar', { solicitud: sol });
+    await modal('✔ Solicitud enviada', `<p>Se registró la solicitud <b>${esc(r.id)}</b> con ${r.personas} persona(s).</p>
+      <ul><li>Aviso enviado a: ${esc([...(cfg.destinatarios||[]), ...extras].join(', '))}</li><li>Respaldo enviado a: ${esc(usuario.correo)}</li>
+      <li>Correos a postulantes: ${r.postulantes}</li></ul>`);
+    limpiar(); cargarRegistros(true);
+  } catch (e) { modal('No se pudo enviar', `<p>${esc(e.message)}</p><p class="muted">La solicitud no quedó registrada. Puede intentarlo de nuevo.</p>`); }
+  finally { btn.disabled = false; btn.textContent = 'Enviar solicitud'; }
+};
+function limpiar() {
+  ['#fCargo','#fLimite','#fObs'].forEach(s => $(s).value = '');
+  document.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
+  $('#peopleBody').innerHTML = ''; addPerson(); extras = []; $('#fEnviarPost').checked = true; aplicarCfg();
+}
+$('#btnLimpiar').onclick = async () => { if (await modal('Limpiar formulario', '¿Borrar los datos ingresados?', [{t:'Cancelar',v:false},{t:'Limpiar',v:true,c:'pri'}])) { $('#fObra').value = ''; limpiar(); } };
+
+/* ---- Registro ---- */
+async function cargarRegistros(silencioso) {
+  if (!silencioso) $('#regBody').innerHTML = '<tr><td colspan="11" class="empty">Cargando…</td></tr>';
+  try { registros = (await api('listar')).registros; renderRegistro(); }
+  catch (e) { if (!silencioso) $('#regBody').innerHTML = `<tr><td colspan="11" class="empty">${esc(e.message)}</td></tr>`; }
+}
+function filtrados() {
+  const q = $('#qBuscar').value.trim().toLowerCase(), e = $('#qEstado').value, o = $('#qObra').value, a = $('#qAlerta').value, mias = $('#qMias').checked;
+  return registros.filter(r => {
+    const al = alertaRegistro(r).nivel;
+    return (!e || r.estado === e) && (!o || r.obra === o) && (!mias || r.solCorreo === usuario.correo)
+      && (!a || (a === 'riesgo' ? (al === 'rojo' || al === 'vencido') : al === a))
+      && (!q || [r.id, r.nombre, r.rut, r.obra, r.correo, r.solNombre].join(' ').toLowerCase().includes(q));
+  });
+}
+function renderRegistro() {
+  const base = $('#qMias').checked ? registros.filter(r => r.solCorreo === usuario.correo) : registros;
+  const niv = base.map(r => alertaRegistro(r).nivel);
+  $('#kTot').textContent = base.length;
+  $('#kPend').textContent = base.filter(r => r.estado === 'Pendiente' || r.estado === 'Parcial').length;
+  const riesgo = niv.filter(n => n === 'rojo' || n === 'vencido').length;
+  $('#kRiesgo').textContent = riesgo; $('#kJusto').textContent = niv.filter(n => n === 'naranjo').length;
+  $('#kComp').textContent = base.filter(r => r.estado === 'Completo').length;
+  $('#badgeRiesgo').textContent = riesgo; $('#badgeRiesgo').classList.toggle('hidden', !riesgo);
+  const obras = [...new Set(registros.map(r => r.obra))].sort(), cur = $('#qObra').value;
+  $('#qObra').innerHTML = '<option value="">Todas las obras</option>' + obras.map(o => `<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('');
+  const rows = filtrados();
+  $('#regBody').innerHTML = rows.length ? rows.map(r => { const al = alertaRegistro(r); const i = registros.indexOf(r); return `<tr>
+    <td><span class="al ${al.nivel}">${esc(al.texto)}</span></td>
+    <td><a href="#" data-ver="${i}">${esc(r.id)}</a></td><td>${esc(fmtDate(r.fechaSol))}</td><td>${esc(r.obra)}</td>
+    <td>${esc(r.nombre)}</td><td style="white-space:nowrap">${esc(r.rut)}</td><td>${esc(fmtDate(r.ingreso))}</td>
+    <td style="white-space:nowrap">${esc(r.fono)}</td><td>${esc(r.correo)}</td><td title="${esc(r.solCorreo)}">${esc(r.solNombre)}</td>
+    <td><select class="estado" data-est="${i}">${ESTADOS.map(s => `<option ${s===r.estado?'selected':''}>${s}</option>`).join('')}</select></td></tr>`; }).join('')
+    : '<tr><td colspan="11" class="empty">No hay registros.</td></tr>';
+  document.querySelectorAll('[data-est]').forEach(s => s.onchange = async () => {
+    const r = registros[+s.dataset.est], prev = r.estado; r.estado = s.value; renderRegistro();
+    try { await api('estado', { idRegistro: r.idRegistro, estado: r.estado }); toast('Estado actualizado', 'ok'); }
+    catch (e) { r.estado = prev; renderRegistro(); toast(e.message, 'err'); }
+  });
+  document.querySelectorAll('[data-ver]').forEach(a => a.onclick = ev => { ev.preventDefault(); verDetalle(registros[+a.dataset.ver]); });
+}
+function verDetalle(r) {
+  const al = alertaRegistro(r);
+  modal(`${r.id} · ${r.nombre}`, `<p><span class="al ${al.nivel}">${esc(al.texto)}</span></p>
+    <p><b>RUT:</b> ${esc(r.rut)} &nbsp; <b>Ingreso a obra:</b> ${esc(fmtDate(r.ingreso))}<br><b>Teléfono:</b> ${esc(r.fono||'—')} &nbsp; <b>Correo:</b> ${esc(r.correo||'—')}<br>
+    <b>Obra:</b> ${esc(r.obra)} &nbsp; <b>Cargo:</b> ${esc(r.cargo||'—')}<br><b>Solicitado por:</b> ${esc(r.solNombre)} &lt;${esc(r.solCorreo)}&gt; el ${esc(r.fechaSol)}<br>
+    <b>Al solicitar:</b> ${esc(r.alertaAlSolicitar)}<br><b>Notificado a:</b> ${esc(r.destinatarios)}<br><b>Correo a postulante:</b> ${esc(r.correoPost)}</p>
+    <p><b>Documentos solicitados</b> (plazo máx. ${r.plazoMax} días hábiles):</p><ul>${r.documentos.map(d => `<li>${esc(d)}${r.fuera.includes(d)?' <span class="al rojo">fuera de plazo</span>':''}</li>`).join('')}</ul>
+    ${r.obs ? `<p><b>Observaciones:</b> ${esc(r.obs)}</p>` : ''}`);
+}
+['#qBuscar','#qEstado','#qObra','#qAlerta','#qMias'].forEach(s => $(s).addEventListener('input', renderRegistro));
+$('#btnRefrescar').onclick = () => cargarRegistros();
+$('#btnCSV').onclick = () => {
+  const rows = filtrados(); if (!rows.length) return toast('No hay registros para exportar');
+  const head = ['Alerta hoy','N° Solicitud','Fecha solicitud','Obra','Cargo','Solicitante','Correo solicitante','Nombre','RUT','Fecha ingreso obra','Teléfono','Correo','Estado','Documentos solicitados','Docs. fuera de plazo (al solicitar)','Plazo máx. días hábiles','Observaciones'];
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [head.map(q).join(';')].concat(rows.map(r => [alertaRegistro(r).texto, r.id, r.fechaSol, r.obra, r.cargo, r.solNombre, r.solCorreo, r.nombre, r.rut, fmtDate(r.ingreso), r.fono, r.correo, r.estado, r.documentos.join(' | '), r.fuera.join(' | '), r.plazoMax, r.obs].map(q).join(';')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv;charset=utf-8'}));
+  a.download = `registro_solicitudes_${hoyIso()}.csv`; a.click();
+};
+
+/* ---- Configuración (admin) ---- */
+let cfgEdit;
+async function abrirConfig() {
+  cfgEdit = JSON.parse(JSON.stringify(cfg));
+  renderDocTable(); renderCfgChips();
+  $('#cEnlace').value = cfgEdit.enlaceCargaGeneral || ''; $('#cReply').value = cfgEdit.replyTo || ''; $('#cMargen').value = cfgEdit.margen;
+  $('#cObras').value = (cfgEdit.obras||[]).join('\n'); $('#cFeriados').value = (cfgEdit.feriados||[]).map(fmtDate).join('\n');
+  $('#usrBody').innerHTML = '<tr><td colspan="5" class="empty">Cargando…</td></tr>';
+  try { usuariosAdm = (await api('usuarios')).usuarios; renderUsr(); } catch (e) { $('#usrBody').innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`; }
+}
+function renderUsr() {
+  $('#usrBody').innerHTML = usuariosAdm.map((u,i) => `<tr>
+    <td><input data-u="${i}" data-k="correo" value="${esc(u.correo)}" placeholder="nombre@empresa.cl" style="min-width:220px"></td>
+    <td><input data-u="${i}" data-k="nombre" value="${esc(u.nombre)}" placeholder="Nombre"></td>
+    <td><select data-u="${i}" data-k="rol">${['Solicitante','Administrador'].map(r => `<option ${r===u.rol?'selected':''}>${r}</option>`).join('')}</select></td>
+    <td><input type="checkbox" data-u="${i}" data-k="activo" ${u.activo?'checked':''}></td>
+    <td><button class="btn sm danger" data-delu="${i}">✕</button></td></tr>`).join('');
+  $('#usrBody').querySelectorAll('[data-u]').forEach(el => el.oninput = el.onchange = () => { const u = usuariosAdm[+el.dataset.u]; u[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value.trim(); });
+  $('#usrBody').querySelectorAll('[data-delu]').forEach(b => b.onclick = () => { usuariosAdm.splice(+b.dataset.delu, 1); renderUsr(); });
+}
+$('#btnAddUsr').onclick = () => { usuariosAdm.push({ correo:'', nombre:'', rol:'Solicitante', activo:true }); renderUsr(); $('#usrBody').lastElementChild.querySelector('input').focus(); };
+$('#btnSaveUsr').onclick = async () => {
+  const lista = usuariosAdm.map(u => ({ ...u, correo: u.correo.toLowerCase() })).filter(u => u.correo);
+  const bad = lista.filter(u => !emailOk(u.correo)); if (bad.length) return toast('Correo no válido: ' + bad[0].correo, 'err');
+  if (!lista.some(u => u.rol === 'Administrador' && u.activo)) return toast('Debe quedar al menos un administrador activo', 'err');
+  if (!lista.some(u => u.correo === usuario.correo && u.rol === 'Administrador' && u.activo) &&
+      !await modal('Atención', 'Se está quitando a sí mismo como administrador. Perderá acceso a esta pestaña. ¿Continuar?', [{t:'Cancelar',v:false},{t:'Continuar',v:true,c:'danger-fill'}])) return;
+  try { usuariosAdm = (await api('guardarUsuarios', { usuarios: lista })).usuarios; renderUsr(); toast('Usuarios guardados', 'ok'); }
+  catch (e) { toast(e.message, 'err'); }
+};
+function renderDocTable() {
+  $('#docBody').innerHTML = cfgEdit.docs.map((d,i) => `<tr>
+    <td><input data-d="${i}" data-k="nombre" value="${esc(d.nombre)}" style="min-width:240px"></td>
+    <td><input type="number" min="0" max="90" data-d="${i}" data-k="dias" value="${d.dias}"></td>
+    <td style="text-align:center"><input type="checkbox" data-d="${i}" data-k="postulante" ${d.postulante?'checked':''}></td>
+    <td style="text-align:center"><input type="checkbox" data-d="${i}" data-k="defecto" ${d.defecto?'checked':''}></td>
+    <td><input data-d="${i}" data-k="enlace" value="${esc(d.enlace)}" placeholder="${d.postulante?'usa el enlace general':'—'}" ${d.postulante?'':'disabled'} style="min-width:200px"></td>
+    <td><button class="btn sm danger" data-deld="${i}">✕</button></td></tr>`).join('');
+  $('#docBody').querySelectorAll('[data-d]').forEach(el => el.oninput = el.onchange = () => {
+    const d = cfgEdit.docs[+el.dataset.d], k = el.dataset.k;
+    d[k] = el.type === 'checkbox' ? el.checked : k === 'dias' ? Math.max(0, parseInt(el.value, 10) || 0) : el.value.trim();
+    if (k === 'postulante') renderDocTable();
+  });
+  $('#docBody').querySelectorAll('[data-deld]').forEach(b => b.onclick = () => { cfgEdit.docs.splice(+b.dataset.deld, 1); renderDocTable(); });
+}
+$('#btnAddDoc').onclick = () => { cfgEdit.docs.push({ nombre:'', dias:1, postulante:false, defecto:true, enlace:'' }); renderDocTable(); $('#docBody').lastElementChild.querySelector('input').focus(); };
+function renderCfgChips() {
+  $('#chipsCfg').innerHTML = cfgEdit.destinatarios.length ? cfgEdit.destinatarios.map((m,i) => `<span class="chip">${esc(m)}<button data-i="${i}">×</button></span>`).join('') : '<span class="muted">Sin destinatarios fijos.</span>';
+  $('#chipsCfg').querySelectorAll('button').forEach(b => b.onclick = () => { cfgEdit.destinatarios.splice(+b.dataset.i, 1); renderCfgChips(); });
+}
+$('#btnAddMailCfg').onclick = () => { const v = parseMails($('#inpMailCfg')); if (v) { v.forEach(x => { if (!cfgEdit.destinatarios.includes(x)) cfgEdit.destinatarios.push(x); }); renderCfgChips(); } };
+$('#inpMailCfg').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#btnAddMailCfg').click(); } };
+function parseFecha(s) {
+  s = s.trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return null;
+}
+$('#btnSaveCfg').onclick = async () => {
+  const fer = $('#cFeriados').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const ferOk = fer.map(parseFecha); const iBad = ferOk.indexOf(null);
+  if (iBad >= 0) return toast('Feriado con formato no válido: ' + fer[iBad], 'err');
+  const reply = $('#cReply').value.trim().toLowerCase(); if (reply && !emailOk(reply)) return toast('"Responder a" no es un correo válido', 'err');
+  const enlace = $('#cEnlace').value.trim(); if (enlace && !/^https:\/\//.test(enlace)) return toast('El enlace de OneDrive debe empezar con https://', 'err');
+  const badLink = cfgEdit.docs.find(d => d.enlace && !/^https:\/\//.test(d.enlace)); if (badLink) return toast('Enlace no válido en: ' + badLink.nombre, 'err');
+  const docs = cfgEdit.docs.filter(d => d.nombre); if (!docs.length) return toast('Debe haber al menos un documento', 'err');
+  const nuevo = { ...cfgEdit, docs, enlaceCargaGeneral: enlace, replyTo: reply, margen: Math.max(0, parseInt($('#cMargen').value, 10) || 0),
+    obras: $('#cObras').value.split('\n').map(s => s.trim()).filter(Boolean), feriados: ferOk };
+  const btn = $('#btnSaveCfg'); btn.disabled = true;
+  try { cfg = (await api('guardarConfig', { config: nuevo })).config; aplicarCfg(); abrirConfig(); $('#cfgSaved').textContent = 'Guardado ' + new Date().toLocaleString('es-CL'); toast('Configuración guardada', 'ok'); }
+  catch (e) { toast(e.message, 'err'); } finally { btn.disabled = false; }
+};
+
+arrancar().catch(e => { vista('vLogin'); $('#loginMsg').textContent = e.message; });
+</script>
+</body>
+</html>
