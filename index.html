@@ -83,6 +83,11 @@
   .mslogo i{width:9px;height:9px;display:block}
   .msg{margin-top:14px;font-size:13px;color:var(--err)}
   .doctable td{padding:5px 6px}.doctable input[type=number]{width:70px}
+  .obraDocs{display:flex;flex-wrap:wrap;gap:6px}
+  .odoc{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:14px;padding:3px 10px;font-size:12.5px;cursor:pointer;background:#fff}
+  .odoc.on{background:#e8f0f8;border-color:#bcd3ea;color:var(--pri)}
+  .odoc input{margin:0}
+  .obraTbl td{vertical-align:top}
   .spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:s 1s linear infinite;margin:0 auto 14px}
   @keyframes s{to{transform:rotate(360deg)}}
   .hidden{display:none!important}
@@ -134,7 +139,7 @@
     <h2>Datos de la solicitud</h2>
     <p class="hint">Información general que aplica a todas las personas de esta solicitud.</p>
     <div class="grid">
-      <div><label class="f">Obra / Proyecto *</label><input id="fObra" list="listaObras" placeholder="Ej: Hospital Cordillera"><datalist id="listaObras"></datalist></div>
+      <div><label class="f">Obra / Proyecto *</label><select id="fObra"></select></div>
       <div><label class="f">Solicitado por</label><input id="fSolicitante" readonly></div>
       <div><label class="f">Cargo / Especialidad</label><input id="fCargo" placeholder="Ej: Instalador, Jornal..."></div>
       <div><label class="f">Fecha límite entrega docs.</label><input id="fLimite" type="date"></div>
@@ -144,7 +149,7 @@
 
   <div class="card">
     <h2>Documentos a solicitar</h2>
-    <p class="hint">Entre paréntesis, los días hábiles que demora la gestión de cada documento.</p>
+    <p class="hint">Se muestran los documentos habilitados para la obra seleccionada, con los días hábiles que demora su gestión.</p>
     <div class="docs" id="docsList"></div>
     <div class="row" style="margin-top:12px">
       <button class="btn sm" id="btnDocsAll">Marcar todos</button>
@@ -258,9 +263,16 @@
     <div class="row"><input id="inpMailCfg" type="email" placeholder="rrhh@empresa.cl"><button class="btn" id="btnAddMailCfg">Agregar</button></div>
   </div>
 
-  <div class="grid">
-    <div class="card"><h2>Obras / Proyectos</h2><p class="hint">Una por línea.</p><textarea id="cObras" rows="7"></textarea></div>
-    <div class="card"><h2>Feriados (días hábiles)</h2><p class="hint">Uno por línea (dd-mm-aaaa). Sábados y domingos ya se excluyen.</p><textarea id="cFeriados" rows="7"></textarea></div>
+  <div class="card"><h2>Feriados (días hábiles)</h2><p class="hint">Uno por línea (dd-mm-aaaa). Sábados y domingos ya se excluyen.</p><textarea id="cFeriados" rows="7" style="max-width:320px"></textarea></div>
+
+  <div class="card">
+    <h2>Obras y documentos disponibles</h2>
+    <p class="hint">Una fila por obra. A la derecha, marque los documentos que se pueden solicitar en esa obra: solo esos aparecerán en "Nueva solicitud" al elegirla.</p>
+    <div class="table-wrap"><table class="doctable obraTbl">
+      <thead><tr><th style="width:230px">Obra / Proyecto</th><th>Documentos disponibles para solicitar</th><th style="width:150px"></th><th></th></tr></thead>
+      <tbody id="obraBody"></tbody>
+    </table></div>
+    <button class="btn" id="btnAddObra" style="margin-top:10px">＋ Agregar obra</button>
   </div>
 
   <div class="actions"><span class="muted" id="cfgSaved"></span><button class="btn pri lg" id="btnSaveCfg">Guardar configuración</button></div>
@@ -279,9 +291,9 @@
    EDITAR UNA VEZ: datos de conexión (ver guía de instalación)
    ===================================================================== */
 const APP = {
-  clientId: '',   // Microsoft Entra > Registros de aplicaciones > Id. de aplicación (cliente)
-  tenantId: '',   // Microsoft Entra > Id. de directorio (inquilino)
-  gasUrl:   ''    // URL de la aplicación web de Apps Script (termina en /exec)
+  clientId: '0669b389-adda-43e4-8f86-6945b5bff4ef',   // Microsoft Entra > Registros de aplicaciones > Id. de aplicación (cliente)
+  tenantId: '868011e6-8223-4ee4-bc25-8fa58267a934',   // Microsoft Entra > Id. de directorio (inquilino)
+  gasUrl:   'https://script.google.com/macros/s/AKfycbztouNvjXREojiavCMF5YlFMyJfK99m6km_t45xBRfN621O9S2KfEsfbhBlcjnj_bGT/exec'    // URL de la aplicación web de Apps Script (termina en /exec)
 };
 /* ===================================================================== */
 
@@ -419,7 +431,10 @@ function initApp() {
   cargarRegistros(true);
 }
 function aplicarCfg() {
-  $('#listaObras').innerHTML = (cfg.obras||[]).map(o => `<option value="${esc(o)}">`).join('');
+  cfg.obras = normalizarObras(cfg.obras, cfg.docs);
+  const cur = $('#fObra').value;
+  $('#fObra').innerHTML = '<option value="">Seleccione una obra…</option>' + cfg.obras.map(o => `<option ${o.nombre===cur?'selected':''}>${esc(o.nombre)}</option>`).join('');
+  if (cfg.obras.length === 1 && !$('#fObra').value) $('#fObra').value = cfg.obras[0].nombre;
   $('#lblMargen').textContent = cfg.margen;
   renderDocs(); rFormChips(); actualizarAlertasForm();
 }
@@ -431,10 +446,18 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 });
 
 /* ---- Documentos del formulario ---- */
+function normalizarObras(obras, docs) {
+  const todos = (docs||[]).map(d => d.nombre);
+  return (obras||[]).map(o => typeof o === 'string' ? { nombre: o, docs: [...todos] } : { nombre: o.nombre, docs: (o.docs||[]).filter(n => todos.includes(n)) });
+}
+const obraSel = () => cfg.obras.find(o => o.nombre === $('#fObra').value);
+$('#fObra').onchange = () => { $('#fObra').classList.remove('invalid'); renderDocs(); actualizarAlertasForm(); };
 function renderDocs() {
-  $('#docsList').innerHTML = (cfg.docs||[]).map((d,i) => `<label class="doc"><input type="checkbox" class="docChk" data-i="${i}" ${d.defecto?'checked':''}>
+  const ob = obraSel();
+  if (!ob) { $('#docsList').innerHTML = '<span class="muted">Seleccione primero la obra para ver sus documentos.</span>'; return; }
+  $('#docsList').innerHTML = (cfg.docs||[]).map((d,i) => !ob.docs.includes(d.nombre) ? '' : `<label class="doc"><input type="checkbox" class="docChk" data-i="${i}" ${d.defecto?'checked':''}>
     <span>${esc(d.nombre)}${d.postulante?'<span class="tag">postulante</span>':''}<small>${d.dias} día${d.dias===1?'':'s'} hábil${d.dias===1?'':'es'}</small></span></label>`).join('')
-    || '<span class="muted">No hay documentos configurados.</span>';
+    || '<span class="muted">Esta obra no tiene documentos habilitados. Avise al administrador.</span>';
   document.querySelectorAll('.docChk').forEach(c => c.onchange = actualizarAlertasForm);
 }
 const docsSel = () => [...document.querySelectorAll('.docChk:checked')].map(c => cfg.docs[+c.dataset.i]);
@@ -506,10 +529,10 @@ function modal(titulo, html, botones = [{t:'Cerrar', v:null}]) {
 function recolectar() {
   const errs = [];
   const docs = docsSel();
-  const sol = { obra: $('#fObra').value.trim(), cargo: $('#fCargo').value.trim(), limite: $('#fLimite').value, obs: $('#fObs').value.trim(),
+  const sol = { obra: $('#fObra').value, cargo: $('#fCargo').value.trim(), limite: $('#fLimite').value, obs: $('#fObs').value.trim(),
     documentos: docs.map(d => d.nombre), extras: [...extras], enviarPostulante: $('#fEnviarPost').checked, personas: [] };
   $('#fObra').classList.toggle('invalid', !sol.obra);
-  if (!sol.obra) errs.push('Indique la obra / proyecto.');
+  if (!sol.obra) errs.push('Seleccione la obra / proyecto.');
   const ruts = new Set();
   [...$('#peopleBody').children].forEach((tr, i) => {
     const g = c => tr.querySelector(c);
@@ -628,9 +651,10 @@ $('#btnCSV').onclick = () => {
 let cfgEdit;
 async function abrirConfig() {
   cfgEdit = JSON.parse(JSON.stringify(cfg));
-  renderDocTable(); renderCfgChips();
+  cfgEdit.obras = normalizarObras(cfgEdit.obras, cfgEdit.docs).map(o => ({ nombre: o.nombre, docs: new Set(cfgEdit.docs.filter(d => o.docs.includes(d.nombre))) }));
+  renderDocTable(); renderObras(); renderCfgChips();
   $('#cEnlace').value = cfgEdit.enlaceCargaGeneral || ''; $('#cReply').value = cfgEdit.replyTo || ''; $('#cMargen').value = cfgEdit.margen;
-  $('#cObras').value = (cfgEdit.obras||[]).join('\n'); $('#cFeriados').value = (cfgEdit.feriados||[]).map(fmtDate).join('\n');
+  $('#cFeriados').value = (cfgEdit.feriados||[]).map(fmtDate).join('\n');
   $('#usrBody').innerHTML = '<tr><td colspan="5" class="empty">Cargando…</td></tr>';
   try { usuariosAdm = (await api('usuarios')).usuarios; renderUsr(); } catch (e) { $('#usrBody').innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`; }
 }
@@ -666,10 +690,31 @@ function renderDocTable() {
     const d = cfgEdit.docs[+el.dataset.d], k = el.dataset.k;
     d[k] = el.type === 'checkbox' ? el.checked : k === 'dias' ? Math.max(0, parseInt(el.value, 10) || 0) : el.value.trim();
     if (k === 'postulante') renderDocTable();
+    if (k === 'nombre') renderObras();
   });
-  $('#docBody').querySelectorAll('[data-deld]').forEach(b => b.onclick = () => { cfgEdit.docs.splice(+b.dataset.deld, 1); renderDocTable(); });
+  $('#docBody').querySelectorAll('[data-deld]').forEach(b => b.onclick = () => {
+    const d = cfgEdit.docs.splice(+b.dataset.deld, 1)[0]; cfgEdit.obras.forEach(o => o.docs.delete(d)); renderDocTable(); renderObras(); });
 }
-$('#btnAddDoc').onclick = () => { cfgEdit.docs.push({ nombre:'', dias:1, postulante:false, defecto:true, enlace:'' }); renderDocTable(); $('#docBody').lastElementChild.querySelector('input').focus(); };
+$('#btnAddDoc').onclick = () => {
+  const d = { nombre:'', dias:1, postulante:false, defecto:true, enlace:'' };
+  cfgEdit.docs.push(d); cfgEdit.obras.forEach(o => o.docs.add(d));
+  renderDocTable(); renderObras(); $('#docBody').lastElementChild.querySelector('input').focus(); };
+function renderObras() {
+  $('#obraBody').innerHTML = cfgEdit.obras.length ? cfgEdit.obras.map((o,i) => `<tr>
+    <td><input data-o="${i}" value="${esc(o.nombre)}" placeholder="Nombre de la obra"></td>
+    <td><div class="obraDocs">${cfgEdit.docs.map((d,j) => `<label class="odoc ${o.docs.has(d)?'on':''}"><input type="checkbox" data-od="${i}" data-dj="${j}" ${o.docs.has(d)?'checked':''}>${esc(d.nombre || '(sin nombre)')}</label>`).join('')}</div>
+      <small class="muted">${o.docs.size} de ${cfgEdit.docs.length} documentos</small></td>
+    <td><div class="row"><button class="btn sm" data-todos="${i}">Todos</button><button class="btn sm" data-ninguno="${i}">Ninguno</button></div></td>
+    <td><button class="btn sm danger" data-delo="${i}" title="Quitar obra">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No hay obras. Agregue al menos una.</td></tr>';
+  $('#obraBody').querySelectorAll('[data-o]').forEach(el => el.oninput = () => { cfgEdit.obras[+el.dataset.o].nombre = el.value.trim(); });
+  $('#obraBody').querySelectorAll('[data-od]').forEach(el => el.onchange = () => {
+    const o = cfgEdit.obras[+el.dataset.od], d = cfgEdit.docs[+el.dataset.dj]; el.checked ? o.docs.add(d) : o.docs.delete(d); renderObras(); });
+  $('#obraBody').querySelectorAll('[data-todos]').forEach(b => b.onclick = () => { cfgEdit.obras[+b.dataset.todos].docs = new Set(cfgEdit.docs); renderObras(); });
+  $('#obraBody').querySelectorAll('[data-ninguno]').forEach(b => b.onclick = () => { cfgEdit.obras[+b.dataset.ninguno].docs = new Set(); renderObras(); });
+  $('#obraBody').querySelectorAll('[data-delo]').forEach(b => b.onclick = () => { cfgEdit.obras.splice(+b.dataset.delo, 1); renderObras(); });
+}
+$('#btnAddObra').onclick = () => { cfgEdit.obras.push({ nombre:'', docs: new Set(cfgEdit.docs) }); renderObras(); $('#obraBody').lastElementChild.querySelector('input').focus(); };
 function renderCfgChips() {
   $('#chipsCfg').innerHTML = cfgEdit.destinatarios.length ? cfgEdit.destinatarios.map((m,i) => `<span class="chip">${esc(m)}<button data-i="${i}">×</button></span>`).join('') : '<span class="muted">Sin destinatarios fijos.</span>';
   $('#chipsCfg').querySelectorAll('button').forEach(b => b.onclick = () => { cfgEdit.destinatarios.splice(+b.dataset.i, 1); renderCfgChips(); });
@@ -690,8 +735,14 @@ $('#btnSaveCfg').onclick = async () => {
   const enlace = $('#cEnlace').value.trim(); if (enlace && !/^https:\/\//.test(enlace)) return toast('El enlace de OneDrive debe empezar con https://', 'err');
   const badLink = cfgEdit.docs.find(d => d.enlace && !/^https:\/\//.test(d.enlace)); if (badLink) return toast('Enlace no válido en: ' + badLink.nombre, 'err');
   const docs = cfgEdit.docs.filter(d => d.nombre); if (!docs.length) return toast('Debe haber al menos un documento', 'err');
+  const obras = cfgEdit.obras.map(o => ({ nombre: o.nombre.trim(), docs: docs.filter(d => o.docs.has(d)).map(d => d.nombre) }));
+  if (!obras.length) return toast('Agregue al menos una obra', 'err');
+  if (obras.some(o => !o.nombre)) return toast('Hay una obra sin nombre', 'err');
+  const dupO = obras.find((o,i) => obras.findIndex(x => x.nombre.toLowerCase() === o.nombre.toLowerCase()) !== i); if (dupO) return toast('Obra repetida: ' + dupO.nombre, 'err');
+  const sinDocs = obras.find(o => !o.docs.length); if (sinDocs) return toast('La obra "' + sinDocs.nombre + '" no tiene documentos marcados', 'err');
+  const dupD = docs.find((d,i) => docs.findIndex(x => x.nombre.toLowerCase() === d.nombre.toLowerCase()) !== i); if (dupD) return toast('Documento repetido: ' + dupD.nombre, 'err');
   const nuevo = { ...cfgEdit, docs, enlaceCargaGeneral: enlace, replyTo: reply, margen: Math.max(0, parseInt($('#cMargen').value, 10) || 0),
-    obras: $('#cObras').value.split('\n').map(s => s.trim()).filter(Boolean), feriados: ferOk };
+    obras, feriados: ferOk };
   const btn = $('#btnSaveCfg'); btn.disabled = true;
   try { cfg = (await api('guardarConfig', { config: nuevo })).config; aplicarCfg(); abrirConfig(); $('#cfgSaved').textContent = 'Guardado ' + new Date().toLocaleString('es-CL'); toast('Configuración guardada', 'ok'); }
   catch (e) { toast(e.message, 'err'); } finally { btn.disabled = false; }
